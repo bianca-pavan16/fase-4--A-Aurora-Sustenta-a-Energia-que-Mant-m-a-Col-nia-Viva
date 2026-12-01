@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIGIC | Aurora Siger</title>
+<style>
+:root {
+  --bg: #f2f2f2; --card: #ffffff; --ink: #171717; --muted: #666666;
+  --line: #dedede; --accent: #ec008c; --accent-soft: #fff0f8;
+  --green: #333333; --red: #ec008c; --shadow: 0 8px 24px rgba(0,0,0,.09);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Arial, Helvetica, sans-serif; }
+header { background: #111111; border-bottom: 5px solid #ec008c; color: white; padding: 24px clamp(18px,4vw,56px); }
+header .eyebrow { text-transform: uppercase; letter-spacing: .13em; font-size: 11px; opacity: .75; }
+header h1 { margin: 5px 0 2px; font-size: clamp(24px,4vw,34px); }
+header p { margin: 0; opacity: .8; }
+main { max-width: 1400px; margin: auto; padding: 24px clamp(14px,3vw,38px) 42px; }
+.grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(280px,.85fr); gap: 18px; align-items: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 20px; }
+.card h2 { margin: 0 0 4px; font-size: 18px; }
+.sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+.graph-wrap { overflow: hidden; }
+svg { width: 100%; height: auto; display: block; min-height: 340px; }
+.edge { stroke: #8a9aa3; stroke-width: 2.4; }
+.edge-label rect { fill: #fff; stroke: #cbd5da; }
+.edge-label text { fill: #344852; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+.node circle { stroke: #405563; stroke-width: 2; }
+.node text { fill: #20313b; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+.node { cursor: pointer; }
+.node.selected circle { stroke: #ec008c; stroke-width: 5; }
+.node.route circle { stroke: #111111; stroke-width: 5; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; margin-top: 8px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.controls { display: grid; gap: 12px; }
+label { display: block; color: var(--muted); font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+select, input, button { width: 100%; border-radius: 9px; border: 1px solid #cbd5da; padding: 10px 11px; font: inherit; background: white; color: var(--ink); }
+button { background: var(--accent); border-color: var(--accent); color: white; font-weight: 700; cursor: pointer; }
+button:hover { filter: brightness(1.08); }
+button.secondary { background: white; color: var(--accent); }
+.result { background: var(--accent-soft); border-radius: 10px; padding: 12px; font-size: 13px; min-height: 58px; }
+.metrics { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 18px 0; }
+.metric { background: white; border: 1px solid var(--line); border-radius: 13px; padding: 14px; }
+.metric span { display:block; color: var(--muted); font-size: 12px; }
+.metric strong { display:block; font-size: 23px; margin-top: 3px; }
+.modules { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-top: 18px; }
+.module { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 13px; }
+.module strong { display:block; font-size: 13px; }
+.module span { color: var(--muted); font-size: 12px; }
+.priority { display:inline-block; margin-top:8px; padding:3px 8px; border-radius:20px; font-size:11px; background:#edf1f3; }
+.priority.critica { background:#fff0f8; color:#b00068; }
+.priority.alta { background:#eeeeee; color:#222222; }
+.priority.media { background:#fff0f8; color:#a60063; }
+.priority.baixa { background:#e5e5e5; color:#555555; }
+.note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .modules { grid-template-columns: repeat(2,1fr); } }
+@media (max-width: 520px) { .metrics { grid-template-columns: 1fr; } .modules { grid-template-columns: 1fr 1fr; } .card { padding: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Aurora Siger · Infraestrutura marciana</div>
+  <h1>SIGIC</h1>
+  <p>Sistema Inteligente de Gerenciamento da Infraestrutura da Colônia</p>
+</header>
+
+<main>
+  <section class="metrics">
+    <div class="metric"><span>Módulos cadastrados</span><strong id="moduleCount">8</strong></div>
+    <div class="metric"><span>Conexões ativas</span><strong id="edgeCount">12</strong></div>
+    <div class="metric"><span>Consumo cadastrado</span><strong id="totalConsumption">510 kWh</strong></div>
+  </section>
+
+  <div class="grid">
+    <section class="card graph-wrap">
+      <h2>Mapa da rede da colônia</h2>
+      <p class="sub">Selecione um módulo no mapa ou calcule a rota de menor distância.</p>
+      <svg id="network" viewBox="0 0 900 600" role="img" aria-label="Grafo da infraestrutura da Aurora Siger">
+        <g id="edges"></g><g id="edgeLabels"></g><g id="nodes"></g>
+      </svg>
+      <div class="legend">
+        <span><i class="dot" style="background:#dceaf7"></i>Energia</span>
+        <span><i class="dot" style="background:#e8e1f5"></i>Controle</span>
+        <span><i class="dot" style="background:#e4f1e5"></i>Habitação</span>
+        <span><i class="dot" style="background:#fce5e5"></i>Saúde</span>
+        <span><i class="dot" style="background:#ddf2f1"></i>Oxigênio</span>
+      </div>
+      <p class="note">Os pesos das arestas representam distâncias hipotéticas em metros. As conexões são bidirecionais.</p>
+    </section>
+
+    <aside class="card">
+      <h2>Explorar a rede</h2>
+      <p class="sub">Ferramentas demonstrativas com os mesmos módulos e pesos do código Python.</p>
+      <div class="controls">
+        <div>
+          <label for="start">Módulo de origem</label>
+          <select id="start"></select>
+        </div>
+        <div>
+          <label for="end">Módulo de destino</label>
+          <select id="end"></select>
+        </div>
+        <button id="routeBtn">Calcular menor caminho · Dijkstra</button>
+        <div class="result" id="routeResult" aria-live="polite">Escolha origem e destino para calcular a rota.</div>
+        <button class="secondary" id="bfsBtn">Executar BFS a partir da origem</button>
+        <button class="secondary" id="dfsBtn">Executar DFS a partir da origem</button>
+        <div class="result" id="traversalResult" aria-live="polite">A ordem de visita aparecerá aqui.</div>
+        <div>
+          <label for="energy">Energia inicial para simulação (kWh)</label>
+          <input id="energy" type="number" min="0" value="100">
+        </div>
+        <div>
+          <label for="distance">Distância percorrida (m)</label>
+          <input id="distance" type="number" min="0" value="20">
+        </div>
+        <button class="secondary" id="lossBtn">Estimar perda energética</button>
+        <div class="result" id="lossResult" aria-live="polite">Modelo ilustrativo: perda de 0,2% por metro.</div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="card" style="margin-top:18px">
+    <h2>Módulos da infraestrutura</h2>
+    <p class="sub">Consumo e prioridade operacional cadastrados na simulação.</p>
+    <div class="modules" id="moduleCards"></div>
+  </section>
+  
+</main>
+
+<script>
+const modules = {
+  "Armazenamento": { consumption:20, priority:"Crítica", capacity:500, status:"Ativo", x:110, y:300, color:"#dceaf7" },
+  "Centro de Controle": { consumption:50, priority:"Alta", capacity:100, status:"Ativo", x:330, y:450, color:"#e8e1f5" },
+  "Habitação": { consumption:80, priority:"Alta", capacity:120, status:"Ativo", x:560, y:320, color:"#e4f1e5" },
+  "Centro Médico": { consumption:60, priority:"Crítica", capacity:80, status:"Ativo", x:560, y:115, color:"#fce5e5" },
+  "Produção de Oxigênio": { consumption:90, priority:"Crítica", capacity:150, status:"Ativo", x:790, y:165, color:"#ddf2f1" },
+  "Agricultura": { consumption:100, priority:"Média", capacity:100, status:"Ativo", x:790, y:370, color:"#edf2d9" },
+  "Laboratório": { consumption:70, priority:"Baixa", capacity:60, status:"Ativo", x:560, y:505, color:"#e8eaf6" },
+  "Comunicação": { consumption:40, priority:"Alta", capacity:70, status:"Ativo", x:330, y:535, color:"#fff0d9" }
+};
+const connections = [
+  ["Armazenamento","Centro de Controle",10],
+  ["Armazenamento","Habitação",18],
+  ["Armazenamento","Centro Médico",25],
+  ["Centro de Controle","Habitação",15],
+  ["Centro de Controle","Comunicação",8],
+  ["Centro de Controle","Laboratório",22],
+  ["Habitação","Agricultura",12],
+  ["Habitação","Centro Médico",14],
+  ["Agricultura","Produção de Oxigênio",8],
+  ["Centro Médico","Produção de Oxigênio",15],
+  ["Comunicação","Laboratório",10],
+  ["Produção de Oxigênio","Armazenamento",20]
+];
+const names = Object.keys(modules);
+const svgNS = "http://www.w3.org/2000/svg";
+const makeSvg = (tag, attrs={}) => {
+  const el = document.createElementNS(svgNS, tag);
+  Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+  return el;
+};
+const edgesGroup = document.getElementById("edges");
+const labelsGroup = document.getElementById("edgeLabels");
+const nodesGroup = document.getElementById("nodes");
+
+function drawGraph() {
+  connections.forEach(([a,b,w]) => {
+    const A=modules[a], B=modules[b];
+    edgesGroup.appendChild(makeSvg("line",{x1:A.x,y1:A.y,x2:B.x,y2:B.y,class:"edge"}));
+    const mx=(A.x+B.x)/2, my=(A.y+B.y)/2;
+    const dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy)||1;
+    const lx=mx-dy/len*13, ly=my+dx/len*13;
+    const g=makeSvg("g",{class:"edge-label"});
+    g.appendChild(makeSvg("rect",{x:lx-20,y:ly-11,width:40,height:22,rx:6}));
+    const t=makeSvg("text",{x:lx,y:ly+1}); t.textContent=w+" m"; g.appendChild(t);
+    labelsGroup.appendChild(g);
+  });
+  names.forEach(name => {
+    const m=modules[name], g=makeSvg("g",{class:"node","data-name":name});
+    g.appendChild(makeSvg("circle",{cx:m.x,cy:m.y,r:43,fill:m.color}));
+    const lines = name==="Centro de Controle" ? ["Centro de","Controle"] :
+      name==="Produção de Oxigênio" ? ["Produção de","Oxigênio"] : [name];
+    const text=makeSvg("text",{x:m.x,y:m.y-(lines.length-1)*7, fill:"#171717"});
+    lines.forEach((line,i)=>{const span=makeSvg("tspan",{x:m.x,dy:i===0?0:15});span.textContent=line;text.appendChild(span);});
+    g.appendChild(text);
+    g.addEventListener("click",()=>{document.getElementById("start").value=name;showSelected(name);});
+    nodesGroup.appendChild(g);
+  });
+}
+function graph() {
+  const g={}; names.forEach(n=>g[n]=[]);
+  connections.forEach(([a,b,w])=>{g[a].push([b,w]);g[b].push([a,w]);});
+  return g;
+}
+function clearHighlights() {
+  document.querySelectorAll(".node").forEach(n=>n.classList.remove("selected","route"));
+}
+function showSelected(name) {
+  clearHighlights();
+  const el=document.querySelector(`.node[data-name="${CSS.escape(name)}"]`);
+  if(el) el.classList.add("selected");
+}
+function highlightRoute(path) {
+  clearHighlights();
+  path.forEach(n=>{const el=document.querySelector(`.node[data-name="${CSS.escape(n)}"]`);if(el)el.classList.add("route");});
+}
+function dijkstra(start,end) {
+  const g=graph(), dist={}, prev={}, unvisited=new Set(names);
+  names.forEach(n=>dist[n]=Infinity); dist[start]=0;
+  while(unvisited.size) {
+    let u=null; for(const n of unvisited) if(u===null || dist[n]<dist[u])u=n;
+    if(u===null || dist[u]===Infinity) break;
+    unvisited.delete(u); if(u===end)break;
+    g[u].forEach(([v,w])=>{if(unvisited.has(v)&&dist[u]+w<dist[v]){dist[v]=dist[u]+w;prev[v]=u;}});
+  }
+  if(!Number.isFinite(dist[end])) return null;
+  const path=[end]; let cur=end;
+  while(cur!==start){cur=prev[cur];if(!cur)return null;path.unshift(cur);}
+  return {distance:dist[end],path};
+}
+function traverse(start, depthFirst=false) {
+  const g=graph(), seen=new Set([start]), order=[start], work=[start];
+  while(work.length) {
+    const u=depthFirst?work.pop():work.shift();
+    const neighbors=[...g[u]].map(x=>x[0]).sort();
+    if(depthFirst) neighbors.reverse();
+    neighbors.forEach(v=>{if(!seen.has(v)){seen.add(v);order.push(v);work.push(v);}});
+  }
+  return order;
+}
+names.forEach(n=>{
+  document.getElementById("start").add(new Option(n,n));
+  document.getElementById("end").add(new Option(n,n));
+});
+document.getElementById("start").value="Armazenamento";
+document.getElementById("end").value="Centro Médico";
+
+document.getElementById("routeBtn").addEventListener("click",()=>{
+  const a=document.getElementById("start").value,b=document.getElementById("end").value;
+  const result=dijkstra(a,b), box=document.getElementById("routeResult");
+  if(!result){box.textContent="Não foi encontrada uma rota entre os módulos.";return;}
+  box.innerHTML=`<strong>Rota:</strong> ${result.path.join(" → ")}<br><strong>Distância total:</strong> ${result.distance} m`;
+  highlightRoute(result.path);
+});
+document.getElementById("bfsBtn").addEventListener("click",()=>{
+  const a=document.getElementById("start").value, order=traverse(a,false);
+  document.getElementById("traversalResult").textContent="BFS — ordem de visita: "+order.join(" → ");
+  showSelected(a);
+});
+document.getElementById("dfsBtn").addEventListener("click",()=>{
+  const a=document.getElementById("start").value, order=traverse(a,true);
+  document.getElementById("traversalResult").textContent="DFS — ordem de visita: "+order.join(" → ");
+  showSelected(a);
+});
+document.getElementById("lossBtn").addEventListener("click",()=>{
+  const e=Number(document.getElementById("energy").value), d=Number(document.getElementById("distance").value);
+  const box=document.getElementById("lossResult");
+  if(!Number.isFinite(e)||!Number.isFinite(d)||e<0||d<0){box.textContent="Informe valores numéricos não negativos.";return;}
+  const received=Math.max(0,e*(1-.002*d));
+  box.innerHTML=`<strong>Energia inicial:</strong> ${e.toFixed(2)} kWh<br><strong>Energia estimada recebida:</strong> ${received.toFixed(2)} kWh<br><strong>Perda estimada:</strong> ${(e-received).toFixed(2)} kWh`;
+});
+document.getElementById("totalConsumption").textContent=names.reduce((s,n)=>s+modules[n].consumption,0)+" kWh";
+document.getElementById("moduleCards").innerHTML=names.map(n=>{
+  const m=modules[n], cls=m.priority.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  return `<article class="module"><strong>${n}</strong><span>${m.consumption} kWh · Capacidade ${m.capacity}</span><br><span>Status: ${m.status}</span><br><i class="priority ${cls}">${m.priority}</i></article>`;
+}).join("");
+drawGraph();
+</script>
+</body>
+</html>
